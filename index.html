@@ -317,13 +317,14 @@ async function init() {
       .map(r => {
         const p = precMap[r.id] || {};
         return {
-          id:       r.id,
-          nombre:   r.nombre,
-          cat:      r.categoria || '',
-          desc:     r.ingredientes || '',
-          acomp:    (r['acompañamiento']||'').toLowerCase() === 'si',
-          precio:   parseFloat(p.precio) || 0,
-          activo:   !p.activo || p.activo.toLowerCase() !== 'no'
+          id:         r.id,
+          nombre:     r.nombre,
+          cat:        r.categoria || '',
+          desc:       r.ingredientes || '',
+          removibles: r.removibles || '',
+          acomp:      (r['acompañamiento']||'').toLowerCase() === 'si',
+          precio:     parseFloat(p.precio) || 0,
+          activo:     !p.activo || p.activo.toLowerCase() !== 'no'
         };
       })
       .filter(p => p.activo && p.precio > 0);
@@ -357,8 +358,8 @@ function renderMenu() {
 
 function cardHTML(p) {
   const units = carrito.filter(x => x.id === p.id);
-  const ings  = p.desc ? p.desc.split('|').map(s=>s.trim()).filter(Boolean) : [];
-  const desc  = ings.slice(0,3).join(', ');
+  const ings  = p.removibles ? p.removibles.split('|').map(s=>s.trim()).filter(Boolean) : [];
+  const desc  = p.desc ? p.desc.split('|').slice(0,3).map(s=>s.trim()).join(', ') : '';
 
   const unitsHTML = units.map((u, i) => {
     const acompHTML = p.acomp ? `
@@ -422,7 +423,7 @@ function toggleSin(uid, ingIdx) {
   const item = carrito.find(x => x.uid === uid);
   if (!item) return;
   const p   = productos.find(x => x.id === item.id);
-  const ing = p.desc.split('|').map(s=>s.trim()).filter(Boolean)[ingIdx];
+  const ing = p.removibles.split('|').map(s=>s.trim()).filter(Boolean)[ingIdx];
   if (!ing) return;
   const idx = item.sin.indexOf(ing);
   if (idx >= 0) item.sin.splice(idx, 1);
