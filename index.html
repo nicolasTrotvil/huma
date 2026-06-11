@@ -69,9 +69,6 @@ header {
 .card-desc   { font-size:13px; color:var(--smoke); font-style:italic; margin-top:4px; line-height:1.4; }
 
 /* Acompañamiento */
-.acomp-row { display:flex; align-items:center; gap:8px; margin-top:10px; flex-wrap:wrap; }
-.acomp-label { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:1px; }
-.acomp-selector { display:flex; gap:6px; }
 .acomp-btn {
   font-family:'DM Mono',monospace; font-size:11px;
   padding:5px 12px; border-radius:4px;
@@ -81,7 +78,7 @@ header {
 .acomp-btn.activo { border-color:var(--gold); color:var(--gold); background:rgba(200,146,42,.1); }
 
 /* Cantidad */
-.qty-row { display:flex; align-items:center; justify-content:flex-end; margin-top:12px; gap:2px; }
+.qty-row { display:flex; align-items:center; justify-content:flex-end; margin-top:12px; }
 .qty-btn {
   width:40px; height:40px; border-radius:6px;
   border:1px solid var(--ash); background:var(--surface2);
@@ -92,10 +89,28 @@ header {
 .qty-btn:active { background:var(--ash); }
 .qty-btn.mas { background:var(--ember); border-color:var(--ember); color:#fff; }
 .qty-btn.mas:active { background:#d04e15; }
-.qty-num {
-  font-family:'Bebas Neue',sans-serif; font-size:26px;
-  color:var(--ember); min-width:44px; text-align:center; line-height:1;
+
+/* Unidades */
+.unit-row {
+  border-top:1px solid var(--border); padding:10px 0 4px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:6px;
 }
+.unit-num { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); min-width:18px; }
+.unit-del {
+  margin-left:auto; width:34px; height:34px; border-radius:50%;
+  border:1px solid var(--ash); background:transparent; color:var(--muted);
+  font-size:18px; cursor:pointer; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.unit-del:active { background:var(--ash); }
+.sin-row { width:100%; display:flex; flex-wrap:wrap; gap:5px; padding-left:22px; margin-top:5px; }
+.sin-btn {
+  font-family:'DM Mono',monospace; font-size:10px; padding:5px 9px; border-radius:4px;
+  border:1px solid var(--ash); background:transparent; color:var(--muted);
+  cursor:pointer; transition:all .15s; -webkit-tap-highlight-color:transparent;
+}
+.sin-btn.activo { border-color:var(--ember); color:var(--ember); background:rgba(232,93,32,.1); text-decoration:line-through; }
 
 /* ── BARRA CARRITO ── */
 #barra {
@@ -171,14 +186,7 @@ header {
   padding:11px 14px; outline:none; transition:border-color .15s;
 }
 .form-input:focus { border-color:var(--ember); }
-.opciones { display:flex; gap:8px; flex-wrap:wrap; }
-.opcion-btn {
-  font-family:'DM Mono',monospace; font-size:12px;
-  padding:9px 16px; border-radius:6px;
-  border:1px solid var(--ash); background:transparent; color:var(--smoke);
-  cursor:pointer; transition:all .15s; -webkit-tap-highlight-color:transparent;
-}
-.opcion-btn.activo { border-color:var(--ember); color:var(--ember); background:rgba(232,93,32,.1); }
+textarea.form-input { resize:none; }
 
 .error { background:rgba(232,93,32,.1); border:1px solid var(--ember); border-radius:6px; padding:10px 14px; font-size:14px; color:var(--ember); margin-bottom:14px; display:none; }
 .error.visible { display:block; }
@@ -240,21 +248,10 @@ header {
       <input class="form-input" id="f-nombre" type="text" placeholder="¿Cómo te llamás?" autocomplete="name" autocapitalize="words">
     </div>
 
-    <div class="form-bloque">
-      <label class="form-label">¿CÓMO LO RECIBÍS?</label>
-      <div class="opciones" id="g-modalidad">
-        <button class="opcion-btn activo" onclick="elegir('modalidad','Retira',this)">Retiro yo</button>
-        <button class="opcion-btn"        onclick="elegir('modalidad','Delivery',this)">Delivery</button>
-      </div>
-    </div>
 
     <div class="form-bloque">
-      <label class="form-label">FORMA DE PAGO</label>
-      <div class="opciones" id="g-pago">
-        <button class="opcion-btn activo" onclick="elegir('pago','MercadoPago',this)">MercadoPago</button>
-        <button class="opcion-btn"        onclick="elegir('pago','Efectivo',this)">Efectivo</button>
-        <button class="opcion-btn"        onclick="elegir('pago','Tarjeta',this)">Tarjeta</button>
-      </div>
+      <label class="form-label">OBSERVACIONES</label>
+      <textarea class="form-input" id="f-obs" rows="3" placeholder="Aclaraciones, alergias, dirección para delivery..."></textarea>
     </div>
 
     <div class="error" id="error">Completá tu nombre para continuar</div>
@@ -278,8 +275,8 @@ const $ARS   = n  => '$ ' + Number(n).toLocaleString('es-AR');
 
 // ── ESTADO ──────────────────────────────────────────
 let productos = [];
-let carrito   = {};   // id → qty
-let acomps    = {};   // id → 'Papas' | 'Coleslaw'
+let carrito   = [];   // [{ uid, id, acomp, sin }]
+let nextUid   = 0;
 let form      = { modalidad: 'Retira', pago: 'MercadoPago' };
 
 // ── CSV ─────────────────────────────────────────────
@@ -359,26 +356,35 @@ function renderMenu() {
 }
 
 function cardHTML(p) {
-  const qty  = carrito[p.id] || 0;
-  const acomp= acomps[p.id]  || '';
-  const desc = p.desc.split('|').slice(0,3).map(s=>s.trim()).join(', ');
-  return `<div class="card${qty>0?' activo':''}" id="card-${p.id}">
+  const units = carrito.filter(x => x.id === p.id);
+  const ings  = p.desc ? p.desc.split('|').map(s=>s.trim()).filter(Boolean) : [];
+  const desc  = ings.slice(0,3).join(', ');
+
+  const unitsHTML = units.map((u, i) => {
+    const acompHTML = p.acomp ? `
+      <button class="acomp-btn${u.acomp==='Papas'?' activo':''}"    onclick="setItemAcomp(${u.uid},'Papas')">🍟 Papas</button>
+      <button class="acomp-btn${u.acomp==='Coleslaw'?' activo':''}" onclick="setItemAcomp(${u.uid},'Coleslaw')">🥗 Coleslaw</button>` : '';
+    const sinHTML = ings.length ? `
+      <div class="sin-row">${ings.map((ing,j) =>
+        `<button class="sin-btn${u.sin.includes(ing)?' activo':''}" onclick="toggleSin(${u.uid},${j})">sin ${ing}</button>`
+      ).join('')}</div>` : '';
+    return `<div class="unit-row">
+      <span class="unit-num">${i+1}</span>
+      ${acompHTML}
+      <button class="unit-del" onclick="removeItem(${u.uid})">×</button>
+      ${sinHTML}
+    </div>`;
+  }).join('');
+
+  return `<div class="card${units.length?' activo':''}" id="card-${p.id}">
     <div class="card-top">
       <div class="card-nombre">${p.nombre}</div>
       <div class="card-precio">${$ARS(p.precio)}</div>
     </div>
     ${desc ? `<div class="card-desc">${desc}</div>` : ''}
-    ${p.acomp ? `
-    <div class="acomp-row">
-      <span class="acomp-label">ACOMPAÑAMIENTO</span>
-      <div class="acomp-selector">
-        <button class="acomp-btn${acomp==='Papas'?' activo':''}"    onclick="setAcomp('${p.id}','Papas')">🍟 Papas</button>
-        <button class="acomp-btn${acomp==='Coleslaw'?' activo':''}" onclick="setAcomp('${p.id}','Coleslaw')">🥗 Coleslaw</button>
-      </div>
-    </div>` : ''}
+    ${unitsHTML}
     <div class="qty-row">
-      ${qty>0?`<button class="qty-btn" onclick="delta('${p.id}',-1)">−</button><span class="qty-num">${qty}</span>`:''}
-      <button class="qty-btn mas" onclick="delta('${p.id}',1)">+</button>
+      <button class="qty-btn mas" onclick="addItem('${p.id}')">+</button>
     </div>
   </div>`;
 }
@@ -390,20 +396,42 @@ function reRenderCard(id) {
 }
 
 // ── CARRITO ─────────────────────────────────────────
-function delta(id, d) {
-  carrito[id] = Math.max(0, (carrito[id]||0) + d);
-  if (!carrito[id]) delete carrito[id];
+function addItem(id) {
+  carrito.push({ uid: nextUid++, id, acomp: '', sin: [] });
   reRenderCard(id);
   actualizarBarra();
 }
 
-function setAcomp(id, val) {
-  acomps[id] = acomps[id]===val ? '' : val;
+function removeItem(uid) {
+  const item = carrito.find(x => x.uid === uid);
+  if (!item) return;
+  const id = item.id;
+  carrito = carrito.filter(x => x.uid !== uid);
   reRenderCard(id);
+  actualizarBarra();
+}
+
+function setItemAcomp(uid, val) {
+  const item = carrito.find(x => x.uid === uid);
+  if (!item) return;
+  item.acomp = item.acomp === val ? '' : val;
+  reRenderCard(item.id);
+}
+
+function toggleSin(uid, ingIdx) {
+  const item = carrito.find(x => x.uid === uid);
+  if (!item) return;
+  const p   = productos.find(x => x.id === item.id);
+  const ing = p.desc.split('|').map(s=>s.trim()).filter(Boolean)[ingIdx];
+  if (!ing) return;
+  const idx = item.sin.indexOf(ing);
+  if (idx >= 0) item.sin.splice(idx, 1);
+  else item.sin.push(ing);
+  reRenderCard(item.id);
 }
 
 function actualizarBarra() {
-  const count = Object.values(carrito).reduce((a,b)=>a+b,0);
+  const count = carrito.length;
   const total = calcTotal();
   const barra = document.getElementById('barra');
   if (count===0) { barra.classList.remove('visible'); return; }
@@ -413,10 +441,10 @@ function actualizarBarra() {
 }
 
 function calcTotal() {
-  return Object.entries(carrito).reduce((acc,[id,qty])=>{
-    const p = productos.find(x=>x.id===id);
-    return acc + (p ? p.precio*qty : 0);
-  },0);
+  return carrito.reduce((acc, item) => {
+    const p = productos.find(x => x.id === item.id);
+    return acc + (p ? p.precio : 0);
+  }, 0);
 }
 
 // ── PANEL ───────────────────────────────────────────
@@ -432,40 +460,44 @@ function cerrarPanel() {
 }
 
 function renderResumen() {
-  const items = Object.entries(carrito).filter(([,q])=>q>0);
-  document.getElementById('resumen').innerHTML = items.map(([id,qty])=>{
-    const p = productos.find(x=>x.id===id);
-    if(!p) return '';
-    const ac = acomps[id] ? `<span class="r-acomp"> + ${acomps[id]}</span>` : '';
+  document.getElementById('resumen').innerHTML = carrito.map(item => {
+    const p = productos.find(x => x.id === item.id);
+    if (!p) return '';
+    const ac  = item.acomp ? ` + ${item.acomp}` : '';
+    const sin = item.sin.length ? `, sin ${item.sin.join(', sin ')}` : '';
     return `<div class="resumen-item">
-      <span class="r-qty">${qty}</span>
-      <span class="r-nom">${p.nombre}${ac}</span>
-      <span class="r-prec">${$ARS(p.precio*qty)}</span>
+      <span class="r-qty">1</span>
+      <span class="r-nom">${p.nombre}<span class="r-acomp">${ac}${sin}</span></span>
+      <span class="r-prec">${$ARS(p.precio)}</span>
     </div>`;
   }).join('');
   document.getElementById('total-val').textContent = $ARS(calcTotal());
 }
 
-function elegir(key, val, btn) {
-  form[key] = val;
-  btn.closest('.opciones').querySelectorAll('.opcion-btn').forEach(b=>b.classList.remove('activo'));
-  btn.classList.add('activo');
-}
 
 // ── WHATSAPP ────────────────────────────────────────
 function enviar() {
   const nombre = document.getElementById('f-nombre').value.trim();
+  const obs    = document.getElementById('f-obs').value.trim();
   const errEl  = document.getElementById('error');
   if (!nombre) { errEl.classList.add('visible'); return; }
   errEl.classList.remove('visible');
 
-  const items = Object.entries(carrito).filter(([,q])=>q>0);
-  if (!items.length) return;
+  if (!carrito.length) return;
 
-  const lineas = items.map(([id,qty])=>{
-    const p  = productos.find(x=>x.id===id);
-    const ac = acomps[id] ? ` con ${acomps[id].toLowerCase()}` : '';
-    return `${qty} ${p.nombre}${ac}`;
+  const grupos = [];
+  carrito.forEach(item => {
+    const key = item.id + '|' + item.acomp + '|' + [...item.sin].sort().join(',');
+    const g = grupos.find(x => x.key === key);
+    if (g) g.qty++;
+    else grupos.push({ key, qty: 1, item });
+  });
+
+  const lineas = grupos.map(({ qty, item }) => {
+    const p   = productos.find(x => x.id === item.id);
+    const ac  = item.acomp ? ` con ${item.acomp.toLowerCase()}` : '';
+    const sin = item.sin.length ? `, sin ${item.sin.join(', sin ')}` : '';
+    return `${qty} ${p.nombre}${ac}${sin}`;
   });
 
   const msg = [
@@ -474,7 +506,8 @@ function enviar() {
     ...lineas,
     '─────────────',
     `Total: ${$ARS(calcTotal())}`,
-    `${nombre} · ${form.modalidad} · ${form.pago}`
+    `${nombre} · ${form.modalidad} · ${form.pago}`,
+    ...(obs ? [`📝 ${obs}`] : [])
   ].join('\n');
 
   window.open(`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(msg)}`, '_blank');
